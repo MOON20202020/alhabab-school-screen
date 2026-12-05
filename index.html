@@ -1978,7 +1978,7 @@ var FIREBASE_CONFIG = {
   appId: "..."
 };
 */
-var APP_VERSION = '2026-12-05-v41';
+var APP_VERSION = '2026-12-05-v42';
 var USER_DOMAIN = '@alhabab.screen'; // اسم المستخدم "admin" يصير admin@alhabab.screen داخل Firebase
 var UTC_OFFSET_HOURS = 4;   // توقيت عُمان
 var WEEKEND = [5, 6];       // الجمعة والسبت
@@ -3156,8 +3156,6 @@ var PANELS = {
     wrap.appendChild(h('p', { class: 'hint', text: 'ارفع صورًا أو فيديو أو ملف PDF من جوالك (الفيديو حتى 600 ميجا، ويفضّل MP4)، أو أضف رابط يوتيوب، واعرضه على الشاشة متى ما تبي بزر «اعرض الآن». الملفات المفعّل لها «ضمن العرض التلقائي» تنعرض بالتناوب بعد الشاشة الرئيسية.' }));
     wrap.appendChild(h('div', { class: 'card now-card', id: 'nowPlay', hidden: true }));
     setTimeout(paintNowPlay, 0);
-    wrap.appendChild(h('div', { class: 'card', id: 'storeCard' }));
-    setTimeout(paintStorage, 0);
     var file = h('input', { type: 'file', accept: 'image/*,video/*,application/pdf', multiple: true, hidden: true });
     file.addEventListener('change', function () { uploadFiles(Array.prototype.slice.call(file.files)); file.value = ''; });
     wrap.appendChild(h('div', { class: 'card' }, [
@@ -3195,6 +3193,8 @@ var PANELS = {
       fields.push(h('button', { class: 'btn del', type: 'button', text: 'حذف', onclick: function () { if (confirm(it.file ? 'متأكد تبي تحذفه؟ بينمسح من الشاشة كمان.' : 'متأكد تبي تحذفه؟')) Promise.all([ref(p).remove(), it.file ? db.ref('files/' + it.file).remove() : null]).then(function () { toast('تم الحذف'); render(); }); } }));
       wrap.appendChild(h('div', { class: 'card' + (live ? ' live-card' : '') }, fields));
     });
+    wrap.appendChild(h('div', { class: 'card', id: 'storeCard' })); // التخزين على الشاشة: آخر شي
+    setTimeout(paintStorage, 0);
     return wrap;
   },
   wisdom: function () {
