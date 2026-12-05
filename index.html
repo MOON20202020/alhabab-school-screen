@@ -1978,7 +1978,7 @@ var FIREBASE_CONFIG = {
   appId: "..."
 };
 */
-var APP_VERSION = '2026-12-05-v42';
+var APP_VERSION = '2026-12-05-v43';
 var USER_DOMAIN = '@alhabab.screen'; // اسم المستخدم "admin" يصير admin@alhabab.screen داخل Firebase
 var UTC_OFFSET_HOURS = 4;   // توقيت عُمان
 var WEEKEND = [5, 6];       // الجمعة والسبت
@@ -2570,12 +2570,14 @@ function mediaSource(item) {
 var mode = 'main', mainUntil = 0, mediaIdx = 0, mediaUntil = 0, mediaKey = '', mediaPaused = false, playTotal = {};
 function mainSeconds() { var v = parseInt(data.settings.mainSeconds, 10); return v > 4 ? v : 60; }
 function hideMedia() {
-  var box = el('media'); box.classList.remove('on'); mediaKey = ''; mediaPaused = false; playTotal = {}; clearInterval(playMedia._pg); showSoundHint(false);
+  var box = el('media'); box.classList.remove('on'); mediaKey = ''; mediaPaused = false; ytEnded = null; playTotal = {}; clearInterval(playMedia._pg); showSoundHint(false);
   setTimeout(function () { if (!mediaKey) { box.classList.remove('show'); box.innerHTML = ''; } }, 600);
 }
 function playMedia(item, loop) {
   var box = el('media'), src = mediaSource(item), now = Date.now(), node, sound = item.sound !== false, dur = parseInt(item.dur, 10) || 0;
   mediaKey = item._id + '|' + (item.url || '') + '|' + loop;
+  var rep = loop && item.repeat === true; // التكرار فقط لو اخترته من لوحة التحكم
+  var ended = function () { if (!loop) nextMedia(); else if (!rep) finishPin(item); };
   box.innerHTML = '';
   clearInterval(playMedia._pg);
   if (src.kind === 'pages') { // ملف PDF: صفحاته تتقلب بالتتابع
@@ -2583,7 +2585,7 @@ function playMedia(item, loop) {
     node = new Image(); node.src = src.pages[0];
     if (src.pages.length > 1) playMedia._pg = setInterval(function () {
       if (mediaPaused) return;
-      pi++; if (pi >= src.pages.length) { if (!loop) { clearInterval(playMedia._pg); return; } pi = 0; }
+      pi++; if (pi >= src.pages.length) { if (!loop) { clearInterval(playMedia._pg); return; } if (!rep) { clearInterval(playMedia._pg); finishPin(item); return; } pi = 0; }
       node.style.opacity = 0; setTimeout(function () { node.src = src.pages[pi]; node.style.opacity = 1; }, 300);
     }, per * 1000);
     node.style.transition = 'opacity .3s';
@@ -2595,8 +2597,8 @@ function playMedia(item, loop) {
     loadFileVideo(src.id, src.mime, item.size).then(function (url) {
       if (mediaKey !== myKey) return;
       var v = document.createElement('video');
-      v.src = url; v.autoplay = true; v.muted = !sound; v.playsInline = true; v.loop = !!loop;
-      v.onended = function () { if (!loop) nextMedia(); };
+      v.src = url; v.autoplay = true; v.muted = !sound; v.playsInline = true; v.loop = rep;
+      v.onended = ended;
       v.onerror = function () { if (!loop) nextMedia(); else { box.innerHTML = '<div class="m-loading">تعذر تشغيل هذا الفيديو على الشاشة. جرّب رفعه بصيغة MP4</div>'; } };
       if (!loop) mediaUntil = dur ? Date.now() + dur * 1000 : Date.now() + 15 * 60 * 1000;
       box.innerHTML = ''; box.appendChild(v);
@@ -2615,14 +2617,16 @@ function playMedia(item, loop) {
     });
   } else if (src.kind === 'youtube') {
     node = document.createElement('iframe'); node.allow = 'autoplay; encrypted-media';
-    node.src = 'https://www.youtube.com/embed/' + src.id + '?autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&loop=1&playlist=' + src.id + '&mute=' + (sound && audioUnlocked ? 0 : 1);
+    node.src = 'https://www.youtube.com/embed/' + src.id + '?autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1' + (rep ? '&loop=1&playlist=' + src.id : '') + '&mute=' + (sound && audioUnlocked ? 0 : 1);
+    node.onload = function () { try { node.contentWindow.postMessage('{"event":"listening","id":1}', '*'); } catch (e) {} };
+    ytEnded = loop && !rep ? function () { finishPin(item); } : null;
     node.dataset.want = sound ? '1' : '0';
     if (sound && !audioUnlocked) showSoundHint(true);
     mediaUntil = loop ? 0 : now + (dur || 60) * 1000;
   } else if (src.kind === 'video') {
     node = document.createElement('video');
-    node.src = src.src; node.autoplay = true; node.muted = !sound; node.playsInline = true; node.loop = !!loop;
-    node.onended = function () { if (!loop) nextMedia(); };
+    node.src = src.src; node.autoplay = true; node.muted = !sound; node.playsInline = true; node.loop = rep;
+    node.onended = ended;
     node.onerror = function () { if (!loop) nextMedia(); };
     mediaUntil = loop ? 0 : (dur ? now + dur * 1000 : now + 15 * 60 * 1000);
     tryPlay(node, sound);
@@ -2642,7 +2646,20 @@ function playMedia(item, loop) {
   box.appendChild(node); box.classList.add('show');
   setTimeout(function () { box.classList.add('on'); }, 30);
 }
-var fileCache = {}, audioUnlocked = false;
+var fileCache = {}, audioUnlocked = false, ytEnded = null;
+/* يوتيوب يبلّغنا لما يخلص المقطع (playerState = 0) */
+window.addEventListener('message', function (e) {
+  if (!ytEnded || !/youtube/.test(e.origin || '')) return;
+  try { var d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; var st = d && d.info && d.info.playerState; if (d && d.event === 'onStateChange') st = d.info; if (st === 0) { var f = ytEnded; ytEnded = null; f(); } } catch (x) {}
+});
+/* «اعرض الآن» بدون تكرار: لما يخلص المقطع نرجع للشاشة الرئيسية ونتذكر إنه انعرض */
+function pinKey(m) { return m._id + '|' + (m.pinAt || 0); }
+function pinFinished(m) { try { return (JSON.parse(localStorage.getItem('alhabab-pindone') || '[]')).indexOf(pinKey(m)) >= 0; } catch (e) { return false; } }
+function finishPin(m) {
+  try { var a = JSON.parse(localStorage.getItem('alhabab-pindone') || '[]'); a.push(pinKey(m)); localStorage.setItem('alhabab-pindone', JSON.stringify(a.slice(-30))); } catch (e) {}
+  if (db) db.ref('device/' + DEV_ID + '/play').set({ id: m._id, ended: true, at: firebase.database.ServerValue.TIMESTAMP }).catch(function () {});
+  lastPlaySig = 'ended'; ytEnded = null; stopMediaNow();
+}
 /* المتصفحات تمنع تشغيل الصوت تلقائيًا قبل أي ضغطة. نجرب بالصوت، وإذا مُنع نشغل بدون صوت ونطلب ضغطة واحدة */
 function tryPlay(v, wantSound) {
   v.dataset.want = wantSound ? '1' : '0'; v.muted = !wantSound;
@@ -2836,16 +2853,17 @@ function reportPlay() {
   if (!db) return;
   var it = curItem(), p = null, now = Date.now();
   if (it && mediaKey) {
-    var v = document.querySelector('#media video'), loop = /\|true$/.test(mediaKey), cur = 0, dur = 0;
+    var v = document.querySelector('#media video'), pinnedNow = /\|true$/.test(mediaKey), cur = 0, dur = 0;
+    var loop = pinnedNow && (it.repeat === true || !!(it.img && !it.pages)); // يتكرر/مستمر حتى توقفه
     if (v && isFinite(v.duration) && v.duration > 0) {
       dur = v.duration; cur = v.currentTime;
-      var lim = parseInt(it.dur, 10) || 0; if (lim && !loop) dur = Math.min(dur, lim);
+      var lim = parseInt(it.dur, 10) || 0; if (lim && !pinnedNow) dur = Math.min(dur, lim);
     } else if (mediaUntil) {
       if (!playTotal[mediaKey]) playTotal[mediaKey] = Math.max(1, (mediaUntil - now) / 1000);
       dur = playTotal[mediaKey]; cur = Math.max(0, dur - (mediaUntil - now) / 1000);
     }
     p = { id: it._id, label: it.label || '', kind: v ? 'video' : (it.pages ? 'pdf' : (it.url ? 'link' : 'image')), cur: Math.round(cur * 10) / 10, dur: Math.round(dur * 10) / 10,
-          paused: v ? !!v.paused && !v.ended : mediaPaused, loop: loop, until: (loop && it.pinUntil) || 0, at: firebase.database.ServerValue.TIMESTAMP };
+          paused: v ? !!v.paused && !v.ended : mediaPaused, loop: loop, until: (pinnedNow && it.pinUntil) || 0, at: firebase.database.ServerValue.TIMESTAMP };
   }
   var sig = p ? p.id + '|' + p.paused + '|' + Math.round(p.cur / 3) : 'none';
   if (!p && lastPlaySig === 'none') return; // ما نكرر مسح الحالة لو ما فيه شي معروض
@@ -2856,7 +2874,7 @@ function stopMediaNow() { mode = 'main'; mainUntil = Date.now() + mainSeconds() 
 function mediaTick() {
   var now = Date.now();
   applyPause();
-  var pinned = data.media.filter(function (m) { return m.pin && (!m.pinUntil || m.pinUntil > now); })[0];
+  var pinned = data.media.filter(function (m) { return m.pin && (!m.pinUntil || m.pinUntil > now) && !pinFinished(m); })[0];
   if (pinned) { if (mediaKey !== pinned._id + '|' + (pinned.url || '') + '|true') { mode = 'pinned'; playMedia(pinned, true); } return; }
   if (mode === 'pinned') { mode = 'main'; mainUntil = now + mainSeconds() * 1000; hideMedia(); return; }
   var list = mediaList();
@@ -3174,7 +3192,7 @@ var PANELS = {
       if (it.file && it.size) thumb.appendChild(h('span', { class: 'mpages', text: fmtGB(it.size) }));
       if (it.pages) thumb.appendChild(h('span', { class: 'mpages', text: it.pages.length + ' صفحة' }));
       var durSel = h('select', { class: 'in', 'aria-label': 'مدة العرض' });
-      [[0, 'حتى أوقفه'], [5, '5 دقائق'], [15, '15 دقيقة'], [30, '30 دقيقة'], [60, 'ساعة']].forEach(function (o) { durSel.appendChild(h('option', { value: o[0], text: o[1] })); });
+      [[0, (it.file || it.url || it.pages) && it.repeat !== true ? 'مرة وحدة' : 'حتى أوقفه'], [5, '5 دقائق'], [15, '15 دقيقة'], [30, '30 دقيقة'], [60, 'ساعة']].forEach(function (o) { durSel.appendChild(h('option', { value: o[0], text: o[1] })); });
       var fields = [
         h('div', { class: 'mrow' }, [thumb, h('div', { class: 'fl', style: 'flex:1' }, [field('الاسم', it.label, function (v) { save(p + '/label', v); })])])
       ];
@@ -3182,12 +3200,13 @@ var PANELS = {
       if (!src && !it.file) fields.push(field('رابط الفيديو', it.url, function (v) { save(p + '/url', v.trim()); }, { type: 'url', dir: 'ltr', ph: 'https://youtube.com/…' }));
       fields.push(field(it.pages ? 'ثواني لكل صفحة' : (src ? 'المدة بالثواني في العرض التلقائي' : 'المدة بالثواني (فاضي = لين يخلص)'), it.dur, function (v) { save(p + '/dur', v); }, { type: 'number', inputmode: 'numeric', min: 0 }));
       if (it.file || it.url) fields.push(toggle('بالصوت', it.sound !== false, function (v) { save(p + '/sound', v); }));
+      if (it.file || it.url || it.pages) fields.push(toggle('تكرار المقطع عند «اعرض الآن»', it.repeat === true, function (v) { save(p + '/repeat', v ? true : null); }));
       fields.push(toggle('ضمن العرض التلقائي', it.show !== false, function (v) { save(p + '/show', v); }));
       if (live) fields.push(h('button', { class: 'btn stop full', type: 'button', text: '■ إيقاف الآن', onclick: function () { stopPlay(it._id); } }));
       else fields.push(h('div', { class: 'row' }, [h('div', { class: 'fl', style: 'flex:1' }, [durSel]), h('button', { class: 'btn gold', type: 'button', text: '▶ اعرض الآن', onclick: function () {
         var mins = +durSel.value, upd = {};
         items.forEach(function (m) { if (m.pin) { upd[m._id + '/pin'] = false; upd[m._id + '/pinUntil'] = null; } });
-        upd[it._id + '/pin'] = true; upd[it._id + '/paused'] = null; upd[it._id + '/pinUntil'] = mins ? Date.now() + mins * 60000 : null;
+        upd[it._id + '/pin'] = true; upd[it._id + '/pinAt'] = Date.now(); upd[it._id + '/paused'] = null; upd[it._id + '/pinUntil'] = mins ? Date.now() + mins * 60000 : null;
         ref('media').update(upd).then(function () { toast('ينعرض الآن على الشاشة'); render(); }).catch(function (e) { toast('ما انحفظ: ' + e.message); });
       } })]));
       fields.push(h('button', { class: 'btn del', type: 'button', text: 'حذف', onclick: function () { if (confirm(it.file ? 'متأكد تبي تحذفه؟ بينمسح من الشاشة كمان.' : 'متأكد تبي تحذفه؟')) Promise.all([ref(p).remove(), it.file ? db.ref('files/' + it.file).remove() : null]).then(function () { toast('تم الحذف'); render(); }); } }));
@@ -3381,7 +3400,7 @@ var PANELS = {
 var devices = {};
 function watchDevices() {
   if (watchDevices.on) return; watchDevices.on = true;
-  db.ref('device').on('value', function (snap) { devices = snap.val() || {}; cleanupCloud(); paintStorage(); paintTvStatus(); paintNowPlay(); }, function () { watchDevices.on = false; });
+  db.ref('device').on('value', function (snap) { devices = snap.val() || {}; cleanupCloud(); paintStorage(); paintTvStatus(); paintNowPlay(); unpinEnded(); }, function () { watchDevices.on = false; });
   db.ref('.info/serverTimeOffset').on('value', function (s) { srvOff = s.val() || 0; paintTvStatus(); });
   setInterval(paintTvStatus, 15000);
   setInterval(paintNowPlay, 1000);
@@ -3434,7 +3453,7 @@ function mmss(sec) {
 function livePlay() { // آخر تقرير من التلفاز عن المعروض الآن (خلال 15 ثانية)
   var now = Date.now() + srvOff, ap = (current && current.devices) || {}, best = null;
   Object.keys(devices || {}).forEach(function (k) {
-    var pl = devices[k] && devices[k].play; if (!pl || !pl.at || now - pl.at > 15000) return;
+    var pl = devices[k] && devices[k].play; if (!pl || !pl.at || pl.ended || now - pl.at > 15000) return;
     if (!best || (ap[k] && !ap[best.dev]) || pl.at > best.at) best = Object.assign({ dev: k }, pl);
   });
   if (!best) return null;
@@ -3442,8 +3461,15 @@ function livePlay() { // آخر تقرير من التلفاز عن المعرو
   var paused = it ? !!it.paused : best.paused; // نعتمد آخر أمر من اللوحة فورًا بدل ما ننتظر التلفاز
   var cur = best.cur + (best.paused ? 0 : (now - best.at) / 1000);
   if (best.dur) cur = best.loop ? cur % best.dur : Math.min(cur, best.dur);
-  var left = best.until ? (best.until - now) / 1000 : (best.dur ? best.dur - cur : 0);
+  var left = best.dur && !best.loop ? best.dur - cur : 0;
+  if (best.until) left = left ? Math.min(left, (best.until - now) / 1000) : (best.until - now) / 1000;
   return Object.assign(best, { paused: paused, curNow: cur, left: Math.max(0, left), item: it });
+}
+function unpinEnded() { // التلفاز خلّص المقطع (بدون تكرار) → نشيل «اعرض الآن»
+  Object.keys(devices || {}).forEach(function (k) {
+    var pl = devices[k] && devices[k].play, m = pl && pl.ended && current.media && current.media[pl.id];
+    if (m && m.pin && m.repeat !== true) { m.pin = false; ref('media/' + pl.id).update({ pin: false, pinUntil: null, paused: null }).then(function () { if (activeTab === 'media') render(); }, function () {}); }
+  });
 }
 function stopPlay(id) {
   ref('media/' + id).update({ pin: false, pinUntil: null, paused: null })
@@ -3485,7 +3511,7 @@ function paintNowPlay() {
     var bar = el('npBar'), total = pl.until ? 0 : pl.dur;
     if (bar) bar.style.width = (pl.dur ? 100 * pl.curNow / pl.dur : 0).toFixed(1) + '%';
     var dn = el('npDone'); if (dn) dn.textContent = pl.dur ? 'مضى ' + mmss(pl.curNow) + ' من ' + mmss(pl.dur) + (pl.loop ? ' · يتكرر' : '') : (pl.loop ? 'يتكرر حتى توقفه' : '');
-    var lf = el('npLeft'); if (lf) lf.textContent = pl.until || total ? mmss(pl.left) : '—';
+    var lf = el('npLeft'); if (lf) lf.textContent = pl.left ? mmss(pl.left) : (pl.loop ? 'حتى توقفه' : '—');
   }
 }
 function ago(t) { var m = Math.round((Date.now() - (t || 0)) / 60000); return m < 2 ? 'متصلة الآن' : m < 60 ? 'آخر ظهور قبل ' + m + ' دقيقة' : m < 1440 ? 'آخر ظهور قبل ' + Math.round(m / 60) + ' ساعة' : 'آخر ظهور قبل ' + Math.round(m / 1440) + ' يوم'; }
