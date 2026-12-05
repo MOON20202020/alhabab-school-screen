@@ -567,6 +567,80 @@
   .login .logo-big { width: 72px; height: 72px; border-radius: 18px; background: var(--navy); color: var(--accent); font-size: 36px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
   .err { color: var(--danger); font-size: 14px; min-height: 20px; }
   .busy { opacity: .6; pointer-events: none; }
+/* THEMES */
+#stage[data-theme="soft"] {background:
+  radial-gradient(900px 600px at 8% 12%, rgba(250,204,21,.22), transparent 60%),
+  radial-gradient(800px 700px at 95% 90%, rgba(236,72,153,.16), transparent 60%),
+  radial-gradient(700px 500px at 60% 0%, rgba(56,189,248,.18), transparent 60%),
+  linear-gradient(160deg,#F3F0FF 0%,#EAF1FF 55%,#FFF1F5 100%) !important;}
+#stage[data-theme="soft"] :root, #stage[data-theme="soft"] {--clay: 0 14px 28px rgba(55,48,163,.16), 0 3px 0 rgba(255,255,255,.9) inset, inset -8px -10px 18px rgba(55,48,163,.09), inset 8px 8px 16px rgba(255,255,255,.85) !important;
+  --clay-c: 0 12px 24px rgba(30,27,75,.22), inset -7px -9px 16px rgba(0,0,0,.14), inset 7px 7px 14px rgba(255,255,255,.38) !important;}
+#stage[data-theme="soft"] .sched, #stage[data-theme="soft"] .events, #stage[data-theme="soft"] .clay, #stage[data-theme="soft"] .greg {border-color: #fff !important;}
+#stage[data-theme="soft"] .sched {background: linear-gradient(180deg,#fff,#F5F3FF) !important;}
+#stage[data-theme="soft"] .sched-head h2, #stage[data-theme="soft"] .events h2 {background: linear-gradient(90deg,#4F46E5,#EC4899); -webkit-background-clip: text; background-clip: text; color: transparent;}
+#stage[data-theme="soft"] .per {border-radius: 26px !important; border: 3px solid rgba(255,255,255,.55); background-image: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%);}
+#stage[data-theme="soft"] .per .n {text-shadow: 0 2px 0 rgba(0,0,0,.12);}
+#stage[data-theme="soft"] .per.now {animation: nowglow_soft 2.4s ease-in-out infinite; border-color:#FDE68A;}
+#stage[data-theme="soft"] .per.done {border-color:#fff;}
+#stage[data-theme="soft"] .honor {border-color:#fff !important; background-image: radial-gradient(circle at 12% 0%, rgba(255,255,255,.55), transparent 55%);}
+#stage[data-theme="soft"] .best {border:4px solid rgba(255,255,255,.7) !important;}
+#stage[data-theme="soft"] .news-tag {background: linear-gradient(180deg,#FDE047,#F59E0B) !important; border:3px solid #fff;}
+#stage[data-theme="soft"] .side {background-image: radial-gradient(circle at 80% 0%, rgba(255,255,255,.22), transparent 50%), radial-gradient(circle at 10% 100%, rgba(236,72,153,.35), transparent 55%) !important;}
+#stage[data-theme="soft"] .side .events {background: rgba(255,255,255,.96) !important;}
+#stage[data-theme="soft"] .days {box-shadow: var(--clay-c); border:3px solid rgba(255,255,255,.6);}
+@keyframes nowglow_soft { 0%,100% { box-shadow: var(--clay-c), 0 0 0 0 rgba(251,146,60,.55);} 50% { box-shadow: var(--clay-c), 0 0 0 14px rgba(251,146,60,0);} }
+#stage[data-theme="candy"] {background:
+  radial-gradient(700px 500px at 100% 0%, rgba(255,138,76,.35), transparent 60%),
+  radial-gradient(800px 600px at 0% 100%, rgba(45,212,191,.30), transparent 60%),
+  radial-gradient(600px 500px at 50% 50%, rgba(255,255,255,.6), transparent 70%),
+  linear-gradient(135deg,#FFF4E5 0%,#FFE8F0 50%,#E6F4FF 100%) !important;}
+#stage[data-theme="candy"] {--clay: 0 18px 0 rgba(30,27,75,.10), 0 22px 30px rgba(30,27,75,.14), inset 0 4px 0 rgba(255,255,255,.95), inset 0 -8px 0 rgba(30,27,75,.06) !important;
+  --clay-c: 0 12px 0 rgba(0,0,0,.18), 0 18px 24px rgba(0,0,0,.18), inset 0 4px 0 rgba(255,255,255,.45), inset 0 -8px 0 rgba(0,0,0,.12) !important;}
+#stage[data-theme="candy"] .sched, #stage[data-theme="candy"] .events, #stage[data-theme="candy"] .greg {border: 4px solid #fff !important; background:#fff !important;}
+#stage[data-theme="candy"] .clay { border-color:#fff !important; }
+#stage[data-theme="candy"] .sched {border-radius: 44px !important;}
+#stage[data-theme="candy"] .sched-head h2, #stage[data-theme="candy"] .events h2 {color:#C2410C;}
+#stage[data-theme="candy"] .per {border-radius: 30px !important; border: 3px solid rgba(255,255,255,.7); transform: none;}
+#stage[data-theme="candy"] .per:nth-child(6n+1) {background:linear-gradient(180deg,#818CF8,#4F46E5)}
+#stage[data-theme="candy"] .per:nth-child(6n+2) {background:linear-gradient(180deg,#38BDF8,#0284C7)}
+#stage[data-theme="candy"] .per:nth-child(6n+3) {background:linear-gradient(180deg,#2DD4BF,#0F766E)}
+#stage[data-theme="candy"] .per:nth-child(6n+4) {background:linear-gradient(180deg,#4ADE80,#15803D)}
+#stage[data-theme="candy"] .per:nth-child(6n+5) {background:linear-gradient(180deg,#F472B6,#BE185D)}
+#stage[data-theme="candy"] .per:nth-child(6n+6) {background:linear-gradient(180deg,#FB7185,#B91C1C)}
+#stage[data-theme="candy"] .per.now {background:linear-gradient(180deg,#FDBA74,#EA580C) !important; transform: translateY(-10px) scale(1.06); z-index:2; animation: nowglow_candy 2.4s infinite;}
+#stage[data-theme="candy"] .side {background: linear-gradient(170deg,#FB923C,#EC4899 60%,#7C3AED) !important; border-color:#fff !important;}
+#stage[data-theme="candy"] .side .clock, #stage[data-theme="candy"] .side .clock * {color:#fff !important; text-shadow: 0 5px 0 rgba(0,0,0,.18);}
+#stage[data-theme="candy"] .best {background: linear-gradient(150deg,#2DD4BF,#0EA5E9 60%,#6366F1) !important; border:4px solid #fff !important;}
+#stage[data-theme="candy"] .honor {border:4px solid #fff !important;}
+#stage[data-theme="candy"] .news-tag {background: linear-gradient(180deg,#FDE047,#F59E0B) !important; border:3px solid #fff;}
+#stage[data-theme="candy"] footer, #stage[data-theme="candy"] .ticker-wrap, #stage[data-theme="candy"] .news {background: linear-gradient(90deg,#7C3AED,#EC4899,#F97316) !important;}
+@keyframes nowglow_candy { 0%,100%{filter:brightness(1)} 50%{filter:brightness(1.12)} }
+#stage[data-theme="night"] {background:
+  radial-gradient(700px 500px at 15% 10%, rgba(99,102,241,.55), transparent 60%),
+  radial-gradient(800px 600px at 90% 95%, rgba(236,72,153,.40), transparent 60%),
+  radial-gradient(600px 400px at 60% 0%, rgba(45,212,191,.25), transparent 60%),
+  #151044 !important; color:#fff;}
+#stage[data-theme="night"] {--clay: 0 16px 28px rgba(0,0,0,.45), inset 0 3px 0 rgba(255,255,255,.22), inset 0 -10px 18px rgba(0,0,0,.28) !important;
+  --clay-c: 0 14px 26px rgba(0,0,0,.45), inset 0 3px 0 rgba(255,255,255,.4), inset 0 -10px 18px rgba(0,0,0,.25) !important;}
+#stage[data-theme="night"] header, #stage[data-theme="night"] header *, #stage[data-theme="night"] .hd, #stage[data-theme="night"] .hd * {color:#fff;}
+#stage[data-theme="night"] .greg {background:#2A2370 !important; border-color:#4338CA !important; color:#fff !important;}
+#stage[data-theme="night"] .sched, #stage[data-theme="night"] .events, #stage[data-theme="night"] .clay {background: linear-gradient(180deg,#2E2780,#241D6B) !important; border:4px solid #4338CA !important; color:#fff !important;}
+#stage[data-theme="night"] .sched-head h2, #stage[data-theme="night"] .events h2 {color:#FDE047 !important;}
+#stage[data-theme="night"] .ev-t, #stage[data-theme="night"] .ev-s, #stage[data-theme="night"] .events *, #stage[data-theme="night"] .sched-head * {color:#E0E7FF;}
+#stage[data-theme="night"] .per {border:3px solid rgba(255,255,255,.35); border-radius:26px !important; box-shadow: var(--clay-c), 0 0 22px rgba(255,255,255,.08);}
+#stage[data-theme="night"] .per.done {background:#3B3590 !important; color:#A5B4FC !important; opacity:.8;}
+#stage[data-theme="night"] .per.now {background:linear-gradient(180deg,#FDBA74,#F97316) !important; box-shadow: 0 0 40px rgba(251,146,60,.85), var(--clay-c); transform: translateY(-10px) scale(1.05);}
+#stage[data-theme="night"] .side {background: linear-gradient(170deg,#4F46E5,#7C3AED 60%,#DB2777) !important; border:4px solid rgba(255,255,255,.5) !important;}
+#stage[data-theme="night"] .side .clock, #stage[data-theme="night"] .side .clock * {text-shadow: 0 0 28px rgba(250,204,21,.65);}
+#stage[data-theme="night"] .news-tag {background: linear-gradient(180deg,#FDE047,#F59E0B) !important;}
+#stage[data-theme="night"] footer, #stage[data-theme="night"] .news {background:#0B0830 !important; border-top:4px solid #FACC15;}
+#stage[data-theme="night"] .verse, #stage[data-theme="night"] .verse *, #stage[data-theme="night"] [class*="ayah"], #stage[data-theme="night"] [class*="ayah"] *, #stage[data-theme="night"] [class*="verse"] * {color:#134E4A !important;}
+#stage[data-theme="night"] .sched-head > *:not(h2), #stage[data-theme="night"] .sched-head > *:not(h2) * {color:#1E1B4B !important;}
+#stage[data-theme="night"] header .sub, #stage[data-theme="night"] header p, #stage[data-theme="night"] header small, #stage[data-theme="night"] header [class*="sub"] {color:#C7D2FE !important;}
+#stage[data-theme="night"] #wisdomText, #stage[data-theme="night"] #wisdomText *, #stage[data-theme="night"] .wisdom *:not(h2):not(.wq) {color:#134E4A !important;}
+
+#stage[data-theme="soft"] #wisdomText, #stage[data-theme="soft"] #wisdomText * { color:#134E4A !important; }
+#stage[data-theme="candy"] #wisdomText, #stage[data-theme="candy"] #wisdomText * { color:#134E4A !important; }
 </style>
 </head>
 <body>
@@ -1978,7 +2052,7 @@ var FIREBASE_CONFIG = {
   appId: "..."
 };
 */
-var APP_VERSION = '2026-12-05-v43';
+var APP_VERSION = '2026-12-05-v44';
 var USER_DOMAIN = '@alhabab.screen'; // اسم المستخدم "admin" يصير admin@alhabab.screen داخل Firebase
 var UTC_OFFSET_HOURS = 4;   // توقيت عُمان
 var WEEKEND = [5, 6];       // الجمعة والسبت
@@ -1994,7 +2068,7 @@ function parseDate(s) { var m = String(s || '').match(/(\d{4})-(\d{1,2})-(\d{1,2
 function vals(o) { return Object.keys(o || {}).sort().map(function (k) { var v = o[k]; v._id = k; return v; }); }
 
 var DEFAULT = {
-  settings: { name: 'مدرسة الحباب بن المنذر للتعليم الأساسي', sub: 'الصفوف من التاسع إلى الثاني عشر', logo: '', accent: '#E3A92B', annSeconds: 12, mainSeconds: 60, sound: false, qr: true },
+  settings: { theme: 'clay', name: 'مدرسة الحباب بن المنذر للتعليم الأساسي', sub: 'الصفوف من التاسع إلى الثاني عشر', logo: '', accent: '#E3A92B', annSeconds: 12, mainSeconds: 60, sound: false, qr: true },
   ann: { a1: { t: 'أهلًا بكم', b: 'مرحبًا بكم في مدرسة الحباب بن المنذر', img: '', show: true } },
   news: { n1: { t: 'مدرسة الحباب بن المنذر للتعليم الأساسي', show: true } },
   events: {},
@@ -2087,6 +2161,7 @@ function renderStatic() {
   var st = data.settings;
   el('schoolName').textContent = st.name;
   el('schoolSub').textContent = st.sub;
+  el('stage').setAttribute('data-theme', /^(soft|candy|night)$/.test(st.theme || '') ? st.theme : 'clay');
   if (/^#[0-9a-f]{3,8}$/i.test(st.accent || '')) document.documentElement.style.setProperty('--accent', st.accent);
   if (logoKey !== st.logo) {
     logoKey = st.logo; var logo = el('logo'); logo.innerHTML = '';
@@ -3382,6 +3457,16 @@ var PANELS = {
         field('السطر الثاني', s.sub, function (v) { save('settings/sub', v); }),
         imageField('الشعار', s.logo, function (v) { save('settings/logo', v); }, 400),
         field('اللون الأساسي', s.accent, function (v) { save('settings/accent', v); }, { type: 'color' })
+      ]),
+      h('div', { class: 'card' }, [
+        h('h3', { text: 'الثيم (شكل الشاشة)' }),
+        h('div', { style: 'display:grid;grid-template-columns:repeat(2,1fr);gap:10px' }, [['clay', 'الكلاي الأصلي', 'linear-gradient(135deg,#EEF2FF,#4F46E5)'], ['soft', 'هادئ فاتح', 'linear-gradient(135deg,#F3F0FF,#FFD1E3,#FACC15)'], ['candy', 'غروب حلوى', 'linear-gradient(135deg,#FB923C,#EC4899,#7C3AED)'], ['night', 'ليل كلاي', 'linear-gradient(135deg,#151044,#4F46E5,#DB2777)']].map(function (t) {
+          var on = (s.theme || 'clay') === t[0];
+          return h('button', { type: 'button', style: 'border-radius:16px;padding:0;overflow:hidden;cursor:pointer;background:#fff;font:inherit;border:3px solid ' + (on ? '#EA580C' : '#C7D2FE'), onclick: function () { save('settings/theme', t[0]); } }, [
+            h('div', { style: 'height:54px;background:' + t[2] }),
+            h('div', { style: 'padding:8px;font-weight:800;color:#1E1B4B', text: (on ? '✓ ' : '') + t[1] })
+          ]);
+        }))
       ]),
       h('div', { class: 'card' }, [
         h('h3', { text: 'التوقيت' }),
