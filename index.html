@@ -786,10 +786,13 @@
 .side:has(.events .empty) .events { display: none !important; }
 .side:has(.events .empty) .clock { margin: 0 0 56px !important; font-size: 160px !important; }
 
-/* شعارات واضحة في كل الثيمات: بطاقة بيضاء بارزة */
-#stage .moe { height: 104px !important; background: #fff; border-radius: 26px; padding: 6px 12px; box-sizing: border-box; box-shadow: var(--clay-c); border: 3px solid rgba(255,255,255,.9); }
-#stage .logo.has-img { height: 104px !important; background: #fff !important; border-radius: 26px !important; padding: 6px 12px; box-sizing: border-box; box-shadow: var(--clay-c) !important; border: 3px solid rgba(255,255,255,.9) !important; }
-#stage .logo.has-img img { filter: none !important; }
+/* شعارات واضحة بدون خلفية: حجم أكبر + حافة/توهج أبيض على الثيمات الداكنة */
+#stage .moe { height: 116px !important; }
+#stage .logo.has-img { height: 112px !important; }
+#stage[data-theme="night"] .moe, #stage[data-theme="night"] .logo.has-img img,
+#stage[data-theme="graphite"] .moe, #stage[data-theme="graphite"] .logo.has-img img,
+#stage[data-theme="aurora"] .moe, #stage[data-theme="aurora"] .logo.has-img img { filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff); }
+#stage[data-theme="night"] #schoolSub, #stage[data-theme="graphite"] #schoolSub, #stage[data-theme="aurora"] #schoolSub { color: #DDE6F5 !important; }
 </style>
 </head>
 <body>
@@ -2201,7 +2204,7 @@ var FIREBASE_CONFIG = {
   appId: "..."
 };
 */
-var APP_VERSION = '2026-12-05-v47';
+var APP_VERSION = '2026-12-05-v48';
 var USER_DOMAIN = '@alhabab.screen'; // اسم المستخدم "admin" يصير admin@alhabab.screen داخل Firebase
 var UTC_OFFSET_HOURS = 4;   // توقيت عُمان
 var WEEKEND = [5, 6];       // الجمعة والسبت
