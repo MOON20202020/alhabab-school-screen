@@ -429,7 +429,7 @@
     .blobs i, #stage header > *, .side, .ann, .honor, .events, .sched, .per, .ev, .avatar, .spark, .honor::after, .qr, .news-tag, .days.soon, .per.now, .ann-img img, .clock .colon, .meter i, .ann-text::before, .now-label::before { animation: none !important; }
     .confetti { display: none; }
   }
-  #media { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: #000; z-index: 10; display: none; align-items: center; justify-content: center; opacity: 0; transition: opacity .6s; }
+  #media { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 10; display: none; align-items: center; justify-content: center; opacity: 0; transition: opacity .6s; }
   #media.show { display: flex; }
   #media.on { opacity: 1; }
   #media img, #media video { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -780,6 +780,11 @@
 #stage[data-theme="aurora"] .side .events { background:#0B2E2B !important; }
 #stage[data-theme="aurora"] footer, #stage[data-theme="aurora"] .news { background:#031412 !important; border-top:4px solid #FACC15; }
 #stage[data-theme="aurora"] #wisdomText, #stage[data-theme="aurora"] #wisdomText * { color:#134E4A !important; }
+
+/* بدون فراغات: إخفاء بطاقة الفعاليات الفارغة وتوزيع اللوحة الجانبية */
+.side:has(.events .empty) { justify-content: center !important; }
+.side:has(.events .empty) .events { display: none !important; }
+.side:has(.events .empty) .clock { margin: 0 0 56px !important; font-size: 160px !important; }
 </style>
 </head>
 <body>
@@ -2191,7 +2196,7 @@ var FIREBASE_CONFIG = {
   appId: "..."
 };
 */
-var APP_VERSION = '2026-12-05-v45';
+var APP_VERSION = '2026-12-05-v46';
 var USER_DOMAIN = '@alhabab.screen'; // اسم المستخدم "admin" يصير admin@alhabab.screen داخل Firebase
 var UTC_OFFSET_HOURS = 4;   // توقيت عُمان
 var WEEKEND = [5, 6];       // الجمعة والسبت
@@ -2287,12 +2292,14 @@ function normalize(v) {
 var FIT_ZOOM = /[?&]zoom=1/.test(location.search);
 if (/[?&]vp=1920/.test(location.search)) { var vpm = document.querySelector('meta[name=viewport]'); if (vpm) vpm.setAttribute('content', 'width=1920, initial-scale=' + (screen.width / 1920)); }
 function fit() {
-  var s = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+  var vw = window.innerWidth, vh = window.innerHeight, W, H, s;
+  if (vw / vh >= 16 / 9) { H = 1080; W = Math.round(1080 * vw / vh); s = vh / 1080; }
+  else { W = 1920; H = Math.round(1920 * vh / vw); s = vw / 1920; }
   var st = el('stage');
-  if (FIT_ZOOM) { st.style.transform = 'none'; st.style.zoom = s; st.style.left = ((window.innerWidth - 1920 * s) / 2 / s) + 'px'; st.style.top = ((window.innerHeight - 1080 * s) / 2 / s) + 'px'; return; }
+  st.style.width = W + 'px'; st.style.height = H + 'px';
+  if (FIT_ZOOM) { st.style.transform = 'none'; st.style.zoom = s; st.style.left = '0px'; st.style.top = '0px'; return; }
   st.style.transform = 'scale(' + s + ')';
-  st.style.left = ((window.innerWidth - 1920 * s) / 2) + 'px';
-  st.style.top = ((window.innerHeight - 1080 * s) / 2) + 'px';
+  st.style.left = '0px'; st.style.top = '0px';
 }
 
 var annIndex = 0, newsKey = '', logoKey = null;
