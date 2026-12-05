@@ -785,6 +785,11 @@
 .side:has(.events .empty) { justify-content: center !important; }
 .side:has(.events .empty) .events { display: none !important; }
 .side:has(.events .empty) .clock { margin: 0 0 56px !important; font-size: 160px !important; }
+
+/* شعارات واضحة في كل الثيمات: بطاقة بيضاء بارزة */
+#stage .moe { height: 104px !important; background: #fff; border-radius: 26px; padding: 6px 12px; box-sizing: border-box; box-shadow: var(--clay-c); border: 3px solid rgba(255,255,255,.9); }
+#stage .logo.has-img { height: 104px !important; background: #fff !important; border-radius: 26px !important; padding: 6px 12px; box-sizing: border-box; box-shadow: var(--clay-c) !important; border: 3px solid rgba(255,255,255,.9) !important; }
+#stage .logo.has-img img { filter: none !important; }
 </style>
 </head>
 <body>
@@ -2196,7 +2201,7 @@ var FIREBASE_CONFIG = {
   appId: "..."
 };
 */
-var APP_VERSION = '2026-12-05-v46';
+var APP_VERSION = '2026-12-05-v47';
 var USER_DOMAIN = '@alhabab.screen'; // اسم المستخدم "admin" يصير admin@alhabab.screen داخل Firebase
 var UTC_OFFSET_HOURS = 4;   // توقيت عُمان
 var WEEKEND = [5, 6];       // الجمعة والسبت
