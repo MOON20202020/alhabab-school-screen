@@ -487,6 +487,16 @@
   .badge.pin { background: var(--accent); color: var(--navy); font-weight: 700; }
   .now-card { background: #FEF3C7; }
   .btn.stop { background: var(--danger); color: #fff; }
+  /* بطاقة «يُعرض الآن»: الوقت المتبقي + إيقاف مؤقت / نهائي */
+  .np-title { font-size: 16px; }
+  .np-meter { height: 10px; border-radius: 999px; background: rgba(15,61,58,.12); overflow: hidden; }
+  .np-meter i { display: block; height: 100%; width: 0; background: var(--navy); border-radius: inherit; transition: width 1s linear; }
+  .np-time { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+  .np-time b { color: var(--navy); font-size: 22px; }
+  .np-paused { align-self: flex-start; background: var(--navy); color: #fff; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; }
+  .np-btns { display: flex; gap: 8px; } .np-btns .btn { flex: 1; }
+  .tvs .tvs-play:empty { display: none; }
+  .tvs .tvs-play { color: var(--navy); font-weight: 700; }
   /* لوحة التحكم على الآيباد: الأقسام كلها ظاهرة بدل التمرير */
   @media (min-width: 700px) {
     #admin { max-width: 780px; padding: 24px 24px 120px; }
@@ -1968,7 +1978,7 @@ var FIREBASE_CONFIG = {
   appId: "..."
 };
 */
-var APP_VERSION = '2026-11-15-v40';
+var APP_VERSION = '2026-12-05-v41';
 var USER_DOMAIN = '@alhabab.screen'; // اسم المستخدم "admin" يصير admin@alhabab.screen داخل Firebase
 var UTC_OFFSET_HOURS = 4;   // توقيت عُمان
 var WEEKEND = [5, 6];       // الجمعة والسبت
@@ -2557,10 +2567,10 @@ function mediaSource(item) {
   if (/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(url)) return { kind: 'video', src: url };
   return { kind: 'image', src: url };
 }
-var mode = 'main', mainUntil = 0, mediaIdx = 0, mediaUntil = 0, mediaKey = '';
+var mode = 'main', mainUntil = 0, mediaIdx = 0, mediaUntil = 0, mediaKey = '', mediaPaused = false, playTotal = {};
 function mainSeconds() { var v = parseInt(data.settings.mainSeconds, 10); return v > 4 ? v : 60; }
 function hideMedia() {
-  var box = el('media'); box.classList.remove('on'); mediaKey = ''; clearInterval(playMedia._pg); showSoundHint(false);
+  var box = el('media'); box.classList.remove('on'); mediaKey = ''; mediaPaused = false; playTotal = {}; clearInterval(playMedia._pg); showSoundHint(false);
   setTimeout(function () { if (!mediaKey) { box.classList.remove('show'); box.innerHTML = ''; } }, 600);
 }
 function playMedia(item, loop) {
@@ -2572,6 +2582,7 @@ function playMedia(item, loop) {
     var per = dur || 10, pi = 0;
     node = new Image(); node.src = src.pages[0];
     if (src.pages.length > 1) playMedia._pg = setInterval(function () {
+      if (mediaPaused) return;
       pi++; if (pi >= src.pages.length) { if (!loop) { clearInterval(playMedia._pg); return; } pi = 0; }
       node.style.opacity = 0; setTimeout(function () { node.src = src.pages[pi]; node.style.opacity = 1; }, 300);
     }, per * 1000);
@@ -2604,7 +2615,7 @@ function playMedia(item, loop) {
     });
   } else if (src.kind === 'youtube') {
     node = document.createElement('iframe'); node.allow = 'autoplay; encrypted-media';
-    node.src = 'https://www.youtube.com/embed/' + src.id + '?autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1&loop=1&playlist=' + src.id + '&mute=' + (sound && audioUnlocked ? 0 : 1);
+    node.src = 'https://www.youtube.com/embed/' + src.id + '?autoplay=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&loop=1&playlist=' + src.id + '&mute=' + (sound && audioUnlocked ? 0 : 1);
     node.dataset.want = sound ? '1' : '0';
     if (sound && !audioUnlocked) showSoundHint(true);
     mediaUntil = loop ? 0 : now + (dur || 60) * 1000;
@@ -2737,7 +2748,7 @@ function reportDevice() {
     est.catch(function () { return {}; }).then(function (e) {
       var files = {};
       Object.keys(localState).forEach(function (k) { var s = localState[k]; files[k] = { n: s.n || 0, got: s.got || 0, done: !!s.done, err: s.err || '' }; });
-      db.ref('device/' + DEV_ID).set({ name: devName(), ver: APP_VERSION, w: screen.width + '×' + screen.height, at: firebase.database.ServerValue.TIMESTAMP, quota: e.quota || 0, usage: e.usage || 0, files: files }).catch(function () {});
+      db.ref('device/' + DEV_ID).update({ off: null, name: devName(), ver: APP_VERSION, w: screen.width + '×' + screen.height, at: firebase.database.ServerValue.TIMESTAMP, quota: e.quota || 0, usage: e.usage || 0, files: files }).catch(function () {});
     });
   }, 700);
 }
@@ -2803,8 +2814,48 @@ function nextMedia() {
   if (mediaIdx >= list.length) { mode = 'main'; mainUntil = Date.now() + mainSeconds() * 1000; hideMedia(); }
   else playMedia(list[mediaIdx], false);
 }
+/* ---- التحكم من لوحة التحكم: إيقاف مؤقت / استئناف، وإرسال الوقت المتبقي ---- */
+function curItem() {
+  var id = mediaKey.split('|')[0]; if (!id || !data || !data.media) return null;
+  return data.media.filter(function (m) { return m._id === id; })[0] || null;
+}
+function applyPause() {
+  var it = curItem(), want = !!(it && it.paused), v = document.querySelector('#media video'), yt = document.querySelector('#media iframe');
+  if (want) {
+    if (mediaUntil) mediaUntil += 1000; // الوقت ما يمشي وهو موقوف
+    if (v && !v.paused) v.pause();
+    if (yt && !mediaPaused) try { yt.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', '*'); } catch (e) {}
+  } else if (mediaPaused) {
+    if (v && v.paused && !v.ended) v.play().catch(function () {});
+    if (yt) try { yt.contentWindow.postMessage('{"event":"command","func":"playVideo","args":""}', '*'); } catch (e) {}
+  }
+  mediaPaused = want;
+}
+var lastPlaySig = '';
+function reportPlay() {
+  if (!db) return;
+  var it = curItem(), p = null, now = Date.now();
+  if (it && mediaKey) {
+    var v = document.querySelector('#media video'), loop = /\|true$/.test(mediaKey), cur = 0, dur = 0;
+    if (v && isFinite(v.duration) && v.duration > 0) {
+      dur = v.duration; cur = v.currentTime;
+      var lim = parseInt(it.dur, 10) || 0; if (lim && !loop) dur = Math.min(dur, lim);
+    } else if (mediaUntil) {
+      if (!playTotal[mediaKey]) playTotal[mediaKey] = Math.max(1, (mediaUntil - now) / 1000);
+      dur = playTotal[mediaKey]; cur = Math.max(0, dur - (mediaUntil - now) / 1000);
+    }
+    p = { id: it._id, label: it.label || '', kind: v ? 'video' : (it.pages ? 'pdf' : (it.url ? 'link' : 'image')), cur: Math.round(cur * 10) / 10, dur: Math.round(dur * 10) / 10,
+          paused: v ? !!v.paused && !v.ended : mediaPaused, loop: loop, until: (loop && it.pinUntil) || 0, at: firebase.database.ServerValue.TIMESTAMP };
+  }
+  var sig = p ? p.id + '|' + p.paused + '|' + Math.round(p.cur / 3) : 'none';
+  if (!p && lastPlaySig === 'none') return; // ما نكرر مسح الحالة لو ما فيه شي معروض
+  lastPlaySig = sig;
+  db.ref('device/' + DEV_ID + '/play').set(p).catch(function () {});
+}
+function stopMediaNow() { mode = 'main'; mainUntil = Date.now() + mainSeconds() * 1000; mediaPaused = false; hideMedia(); }
 function mediaTick() {
   var now = Date.now();
+  applyPause();
   var pinned = data.media.filter(function (m) { return m.pin && (!m.pinUntil || m.pinUntil > now); })[0];
   if (pinned) { if (mediaKey !== pinned._id + '|' + (pinned.url || '') + '|true') { mode = 'pinned'; playMedia(pinned, true); } return; }
   if (mode === 'pinned') { mode = 'main'; mainUntil = now + mainSeconds() * 1000; hideMedia(); return; }
@@ -2885,11 +2936,13 @@ function startTV() {
     clearTimeout(netT);
     if (s.val() === true) setNet(true); else netT = setTimeout(function () { setNet(false); }, 4000);
   });
-  var reloadSeen = null;
+  var reloadSeen = null, stopSeen = null;
   db.ref('screen').on('value', function (snap) {
     raw = snap.val() || DEFAULT;
     var rq = raw.reloadAt || 0; // زر «حدّث الشاشة الآن» في لوحة التحكم
     if (reloadSeen === null) reloadSeen = rq; else if (rq !== reloadSeen) { freshReload(String(rq)); return; }
+    var sq = raw.stopAt || 0; // زر «إيقاف نهائي» للعرض الحالي
+    if (stopSeen === null) stopSeen = sq; else if (sq !== stopSeen) { stopSeen = sq; if (mode !== 'main') stopMediaNow(); }
     try { localStorage.setItem('school-screen-v2', JSON.stringify(raw)); } catch (e) {}
     data = normalize(raw);
     renderStatic();
@@ -2903,6 +2956,7 @@ function startTV() {
     reportDevice();
   });
   setInterval(reportDevice, 60 * 1000); // نبضة كل دقيقة: «الشاشة تعمل»
+  setInterval(reportPlay, 3000); // الفيديو المعروض والوقت المتبقي للوحة التحكم
   setInterval(syncLocal, 5 * 60 * 1000);
 }
 
@@ -3100,13 +3154,8 @@ var PANELS = {
     var showing = items.filter(function (m) { return m.pin && (!m.pinUntil || m.pinUntil > now); })[0];
     var wrap = h('div');
     wrap.appendChild(h('p', { class: 'hint', text: 'ارفع صورًا أو فيديو أو ملف PDF من جوالك (الفيديو حتى 600 ميجا، ويفضّل MP4)، أو أضف رابط يوتيوب، واعرضه على الشاشة متى ما تبي بزر «اعرض الآن». الملفات المفعّل لها «ضمن العرض التلقائي» تنعرض بالتناوب بعد الشاشة الرئيسية.' }));
-    if (showing) {
-      wrap.appendChild(h('div', { class: 'card now-card' }, [
-        h('b', { text: 'يُعرض الآن على الشاشة: ' + (showing.label || 'ملف') }),
-        h('span', { class: 'hint', style: 'margin:0', text: showing.pinUntil ? 'يتوقف تلقائيًا الساعة ' + new Date(showing.pinUntil).toLocaleTimeString('ar-OM-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) : 'مستمر حتى توقفه' }),
-        h('button', { class: 'btn full', type: 'button', text: 'إيقاف العرض والرجوع للشاشة', onclick: function () { ref('media/' + showing._id).update({ pin: false, pinUntil: null }).then(function () { toast('رجعت الشاشة الرئيسية'); render(); }); } })
-      ]));
-    }
+    wrap.appendChild(h('div', { class: 'card now-card', id: 'nowPlay', hidden: true }));
+    setTimeout(paintNowPlay, 0);
     wrap.appendChild(h('div', { class: 'card', id: 'storeCard' }));
     setTimeout(paintStorage, 0);
     var file = h('input', { type: 'file', accept: 'image/*,video/*,application/pdf', multiple: true, hidden: true });
@@ -3136,13 +3185,11 @@ var PANELS = {
       fields.push(field(it.pages ? 'ثواني لكل صفحة' : (src ? 'المدة بالثواني في العرض التلقائي' : 'المدة بالثواني (فاضي = لين يخلص)'), it.dur, function (v) { save(p + '/dur', v); }, { type: 'number', inputmode: 'numeric', min: 0 }));
       if (it.file || it.url) fields.push(toggle('بالصوت', it.sound !== false, function (v) { save(p + '/sound', v); }));
       fields.push(toggle('ضمن العرض التلقائي', it.show !== false, function (v) { save(p + '/show', v); }));
-      if (live) fields.push(h('button', { class: 'btn stop full', type: 'button', text: '■ إيقاف الآن', onclick: function () {
-        ref(p).update({ pin: false, pinUntil: null }).then(function () { toast('توقف العرض ورجعت الشاشة الرئيسية'); render(); });
-      } }));
+      if (live) fields.push(h('button', { class: 'btn stop full', type: 'button', text: '■ إيقاف الآن', onclick: function () { stopPlay(it._id); } }));
       else fields.push(h('div', { class: 'row' }, [h('div', { class: 'fl', style: 'flex:1' }, [durSel]), h('button', { class: 'btn gold', type: 'button', text: '▶ اعرض الآن', onclick: function () {
         var mins = +durSel.value, upd = {};
         items.forEach(function (m) { if (m.pin) { upd[m._id + '/pin'] = false; upd[m._id + '/pinUntil'] = null; } });
-        upd[it._id + '/pin'] = true; upd[it._id + '/pinUntil'] = mins ? Date.now() + mins * 60000 : null;
+        upd[it._id + '/pin'] = true; upd[it._id + '/paused'] = null; upd[it._id + '/pinUntil'] = mins ? Date.now() + mins * 60000 : null;
         ref('media').update(upd).then(function () { toast('ينعرض الآن على الشاشة'); render(); }).catch(function (e) { toast('ما انحفظ: ' + e.message); });
       } })]));
       fields.push(h('button', { class: 'btn del', type: 'button', text: 'حذف', onclick: function () { if (confirm(it.file ? 'متأكد تبي تحذفه؟ بينمسح من الشاشة كمان.' : 'متأكد تبي تحذفه؟')) Promise.all([ref(p).remove(), it.file ? db.ref('files/' + it.file).remove() : null]).then(function () { toast('تم الحذف'); render(); }); } }));
@@ -3334,9 +3381,10 @@ var PANELS = {
 var devices = {};
 function watchDevices() {
   if (watchDevices.on) return; watchDevices.on = true;
-  db.ref('device').on('value', function (snap) { devices = snap.val() || {}; cleanupCloud(); paintStorage(); paintTvStatus(); }, function () { watchDevices.on = false; });
+  db.ref('device').on('value', function (snap) { devices = snap.val() || {}; cleanupCloud(); paintStorage(); paintTvStatus(); paintNowPlay(); }, function () { watchDevices.on = false; });
   db.ref('.info/serverTimeOffset').on('value', function (s) { srvOff = s.val() || 0; paintTvStatus(); });
   setInterval(paintTvStatus, 15000);
+  setInterval(paintNowPlay, 1000);
 }
 function approvedIds() { return Object.keys((current && current.devices) || {}); }
 function fmtGB(b) { var g = b / 1073741824; return g >= 1 ? (Math.round(g * 10) / 10) + ' جيجا' : Math.round(b / 1048576) + ' ميجا'; }
@@ -3375,9 +3423,70 @@ function paintTvStatus() {
       : 'متوقفة من ' + tvClock(since) + ' (' + tvAgo(now - since) + '). تأكد إن التلفاز شغال ومتصل بالإنترنت.';
     box.appendChild(h('div', { class: 'tvs ' + (on ? 'on' : 'off') }, [
       h('i', { class: 'dot', 'aria-hidden': 'true' }),
-      h('div', {}, [h('b', { text: name + (on ? ' تعمل الآن' : ' متوقفة') }), h('span', { text: line })])
+      h('div', {}, [h('b', { text: name + (on ? ' تعمل الآن' : ' متوقفة') }), h('span', { text: line }), h('span', { class: 'tvs-play', 'data-dev': d.id })])
     ]));
   });
+}
+function mmss(sec) {
+  sec = Math.max(0, Math.round(sec)); var hh = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
+  return '\u2066' + (hh ? hh + ':' + ('0' + m).slice(-2) : m) + ':' + ('0' + x).slice(-2) + '\u2069';
+}
+function livePlay() { // آخر تقرير من التلفاز عن المعروض الآن (خلال 15 ثانية)
+  var now = Date.now() + srvOff, ap = (current && current.devices) || {}, best = null;
+  Object.keys(devices || {}).forEach(function (k) {
+    var pl = devices[k] && devices[k].play; if (!pl || !pl.at || now - pl.at > 15000) return;
+    if (!best || (ap[k] && !ap[best.dev]) || pl.at > best.at) best = Object.assign({ dev: k }, pl);
+  });
+  if (!best) return null;
+  var it = current.media && current.media[best.id];
+  var paused = it ? !!it.paused : best.paused; // نعتمد آخر أمر من اللوحة فورًا بدل ما ننتظر التلفاز
+  var cur = best.cur + (best.paused ? 0 : (now - best.at) / 1000);
+  if (best.dur) cur = best.loop ? cur % best.dur : Math.min(cur, best.dur);
+  var left = best.until ? (best.until - now) / 1000 : (best.dur ? best.dur - cur : 0);
+  return Object.assign(best, { paused: paused, curNow: cur, left: Math.max(0, left), item: it });
+}
+function stopPlay(id) {
+  ref('media/' + id).update({ pin: false, pinUntil: null, paused: null })
+    .then(function () { return ref('stopAt').set(Date.now()); })
+    .then(function () { toast('توقف العرض ورجعت الشاشة الرئيسية'); render(); }, function (e) { toast('ما قدرت أوقفه: ' + e.message); });
+}
+function paintNowPlay() {
+  var pl = livePlay();
+  document.querySelectorAll('.tvs-play').forEach(function (sp) {
+    sp.textContent = pl && pl.dev === sp.dataset.dev ? (pl.paused ? '❚❚ ' : '▶ ') + 'يعرض: ' + (pl.label || 'ملف') + (pl.left ? ' · باقي ' + mmss(pl.left) : '') : '';
+  });
+  var box = el('nowPlay'); if (!box) return;
+  var now = Date.now();
+  var pinned = vals(current.media).filter(function (m) { return m.pin && (!m.pinUntil || m.pinUntil > now); })[0];
+  if (!pl && !pinned) { box.hidden = true; box.dataset.sig = ''; return; }
+  box.hidden = false;
+  var id = pl ? pl.id : pinned._id, label = pl ? pl.label : pinned.label, paused = pl ? pl.paused : !!pinned.paused;
+  var sig = id + '|' + paused + '|' + !!pl;
+  if (box.dataset.sig !== sig) {
+    box.dataset.sig = sig; box.innerHTML = '';
+    box.appendChild(h('b', { class: 'np-title', text: 'يُعرض الآن على الشاشة: ' + (label || 'ملف') }));
+    if (paused) box.appendChild(h('span', { class: 'np-paused', text: '❚❚ متوقف مؤقتًا' }));
+    if (pl) {
+      box.appendChild(h('div', { class: 'np-meter', role: 'progressbar', 'aria-label': 'تقدم العرض' }, [h('i', { id: 'npBar' })]));
+      box.appendChild(h('div', { class: 'np-time' }, [h('span', { id: 'npDone' }), h('span', {}, ['باقي ', h('b', { id: 'npLeft' })])]));
+    } else box.appendChild(h('span', { class: 'hint', style: 'margin:0', text: 'بانتظار التلفاز يبلّغ عن الوقت المتبقي…' }));
+    box.appendChild(h('div', { class: 'np-btns' }, [
+      h('button', { class: 'btn gold', type: 'button', text: paused ? '▶ استئناف' : '❚❚ إيقاف مؤقت', onclick: function () {
+        ref('media/' + id + '/paused').set(paused ? null : true).then(function () {
+          if (current.media && current.media[id]) { if (paused) delete current.media[id].paused; else current.media[id].paused = true; }
+          toast(paused ? 'رجع العرض يشتغل' : 'توقف العرض مؤقتًا'); paintNowPlay();
+        }, function (e) { toast('ما انحفظ: ' + e.message); });
+      } }),
+      h('button', { class: 'btn stop', type: 'button', text: '■ إيقاف نهائي', onclick: function () { stopPlay(id); } })
+    ]));
+    if (pinned && pinned._id === id && pinned.pinUntil) box.appendChild(h('span', { class: 'hint', style: 'margin:0', text: 'يتوقف تلقائيًا الساعة ' + new Date(pinned.pinUntil).toLocaleTimeString('ar-OM-u-nu-latn', { hour: 'numeric', minute: '2-digit' }) }));
+  }
+  if (pl) {
+    var bar = el('npBar'), total = pl.until ? 0 : pl.dur;
+    if (bar) bar.style.width = (pl.dur ? 100 * pl.curNow / pl.dur : 0).toFixed(1) + '%';
+    var dn = el('npDone'); if (dn) dn.textContent = pl.dur ? 'مضى ' + mmss(pl.curNow) + ' من ' + mmss(pl.dur) + (pl.loop ? ' · يتكرر' : '') : (pl.loop ? 'يتكرر حتى توقفه' : '');
+    var lf = el('npLeft'); if (lf) lf.textContent = pl.until || total ? mmss(pl.left) : '—';
+  }
 }
 function ago(t) { var m = Math.round((Date.now() - (t || 0)) / 60000); return m < 2 ? 'متصلة الآن' : m < 60 ? 'آخر ظهور قبل ' + m + ' دقيقة' : m < 1440 ? 'آخر ظهور قبل ' + Math.round(m / 60) + ' ساعة' : 'آخر ظهور قبل ' + Math.round(m / 1440) + ' يوم'; }
 function cleanupCloud() { // كل الشاشات المعتمدة حفظت الفيديو؟ نمسح نسخته من السحابة عشان تبقى المساحة فاضية
