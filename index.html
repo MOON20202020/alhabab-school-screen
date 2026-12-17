@@ -2204,7 +2204,7 @@ var FIREBASE_CONFIG = {
   appId: "..."
 };
 */
-var APP_VERSION = '2026-12-05-v48';
+var APP_VERSION = '2026-12-17-v49';
 var USER_DOMAIN = '@alhabab.screen'; // اسم المستخدم "admin" يصير admin@alhabab.screen داخل Firebase
 var UTC_OFFSET_HOURS = 4;   // توقيت عُمان
 var WEEKEND = [5, 6];       // الجمعة والسبت
@@ -2794,7 +2794,17 @@ function mediaSource(item) {
   m = url.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})/);
   if (m) return { kind: 'drive', id: m[1] };
   if (/\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(url)) return { kind: 'video', src: url };
-  return { kind: 'image', src: url };
+  if (!/^https?:\/\//i.test(url)) return { kind: 'image', src: url };
+  if (/\.(jpe?g|png|gif|webp|bmp|svg|avif)(\?|#|$)/i.test(url) || /(googleusercontent\.com|imgur\.com|unsplash\.com)/i.test(url)) return { kind: 'image', src: url };
+  /* أي رابط ثاني: يُعرض كصفحة كاملة داخل الشاشة */
+  m = url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if (m) return { kind: 'web', src: 'https://player.vimeo.com/video/' + m[1] + '?autoplay=1&muted=0&controls=0' };
+  m = url.match(/docs\.google\.com\/presentation\/d\/([\w-]+)/);
+  if (m) return { kind: 'web', src: 'https://docs.google.com/presentation/d/' + m[1] + '/embed?start=true&loop=true&delayms=8000&rm=minimal' };
+  m = url.match(/docs\.google\.com\/(document|spreadsheets)\/d\/([\w-]+)/);
+  if (m) return { kind: 'web', src: 'https://docs.google.com/' + m[1] + '/d/' + m[2] + '/preview' };
+  if (/canva\.com\/design\/[^?#]+\/(view|watch)/.test(url) && !/[?&]embed/.test(url)) return { kind: 'web', src: url + (url.indexOf('?') > -1 ? '&' : '?') + 'embed' };
+  return { kind: 'web', src: url };
 }
 var mode = 'main', mainUntil = 0, mediaIdx = 0, mediaUntil = 0, mediaKey = '', mediaPaused = false, playTotal = {};
 function mainSeconds() { var v = parseInt(data.settings.mainSeconds, 10); return v > 4 ? v : 60; }
@@ -2859,6 +2869,13 @@ function playMedia(item, loop) {
     node.onerror = function () { if (!loop) nextMedia(); };
     mediaUntil = loop ? 0 : (dur ? now + dur * 1000 : now + 15 * 60 * 1000);
     tryPlay(node, sound);
+  } else if (src.kind === 'web') { // صفحة ويب بملء الشاشة، بحجم يتحكم فيه «حجم الصفحة»
+    var z = Math.min(300, Math.max(30, parseInt(item.zoom, 10) || 100)) / 100;
+    node = document.createElement('iframe'); node.allow = 'autoplay; encrypted-media; fullscreen'; node.referrerPolicy = 'no-referrer';
+    node.setAttribute('scrolling', 'no');
+    node.style.cssText = 'position:absolute;top:0;left:0;border:0;background:#fff;transform-origin:0 0;width:' + (100 / z) + '%;height:' + (100 / z) + '%;transform:scale(' + z + ')';
+    node.src = src.src; node.dataset.want = '0';
+    mediaUntil = loop ? 0 : now + (dur || 30) * 1000;
   } else if (src.kind === 'drive') {
     node = new Image(); node.src = 'https://lh3.googleusercontent.com/d/' + src.id;
     node.onerror = function () {
@@ -3407,7 +3424,7 @@ var PANELS = {
     file.addEventListener('change', function () { uploadFiles(Array.prototype.slice.call(file.files)); file.value = ''; });
     wrap.appendChild(h('div', { class: 'card' }, [
       h('button', { class: 'btn gold full', type: 'button', text: '+ رفع صور أو فيديو أو ملف PDF', onclick: function () { file.click(); } }),
-      h('button', { class: 'btn ghost full', type: 'button', text: '+ رابط يوتيوب أو Google Drive', onclick: function () {
+      h('button', { class: 'btn ghost full', type: 'button', text: '+ رابط (يوتيوب، موقع، Google Drive …)', onclick: function () {
         ref('media').push().set({ label: 'فيديو', url: '', dur: 0, show: false, pin: false }).then(function () { toast('أضف الرابط في البطاقة الجديدة'); render(); });
       } }),
       file
@@ -3417,7 +3434,7 @@ var PANELS = {
       var p = 'media/' + it._id, live = it.pin && (!it.pinUntil || it.pinUntil > now);
       var thumb = h('div', { class: 'mthumb' });
       var src = (it.pages && it.pages[0]) || it.img;
-      if (src) thumb.appendChild(h('img', { src: src, alt: '' })); else thumb.textContent = (it.url || it.file) ? '▶ فيديو' : '—';
+      if (src) thumb.appendChild(h('img', { src: src, alt: '' })); else thumb.textContent = it.file ? '▶ فيديو' : (it.url ? (mediaSource(it).kind === 'web' ? 'موقع' : '▶ فيديو') : '—');
       if (it.file && it.size) thumb.appendChild(h('span', { class: 'mpages', text: fmtGB(it.size) }));
       if (it.pages) thumb.appendChild(h('span', { class: 'mpages', text: it.pages.length + ' صفحة' }));
       var durSel = h('select', { class: 'in', 'aria-label': 'مدة العرض' });
@@ -3426,8 +3443,12 @@ var PANELS = {
         h('div', { class: 'mrow' }, [thumb, h('div', { class: 'fl', style: 'flex:1' }, [field('الاسم', it.label, function (v) { save(p + '/label', v); })])])
       ];
       if (it.file) { var lst = localStatus(it); fields.push(h('span', { class: 'badge lf ' + lst.c, 'data-lf': it._id, text: lst.t })); }
-      if (!src && !it.file) fields.push(field('رابط الفيديو', it.url, function (v) { save(p + '/url', v.trim()); }, { type: 'url', dir: 'ltr', ph: 'https://youtube.com/…' }));
+      if (!src && !it.file) fields.push(field('الرابط (فيديو أو صورة أو أي موقع)', it.url, function (v) { save(p + '/url', v.trim()); }, { type: 'url', dir: 'ltr', ph: 'https://youtube.com/…' }));
       fields.push(field(it.pages ? 'ثواني لكل صفحة' : (src ? 'المدة بالثواني في العرض التلقائي' : 'المدة بالثواني (فاضي = لين يخلص)'), it.dur, function (v) { save(p + '/dur', v); }, { type: 'number', inputmode: 'numeric', min: 0 }));
+      if (it.url && mediaSource(it).kind === 'web') {
+        fields.push(field('حجم الصفحة % (100 = عادي، قلّله لو الموقع مقصوص)', it.zoom || '', function (v) { save(p + '/zoom', v ? parseInt(v, 10) || null : null); }, { type: 'number', ph: '100' }));
+        fields.push(h('p', { class: 'hint', style: 'margin:0', text: 'بعض المواقع (مثل فيسبوك وانستقرام وبعض الصحف) تمنع عرضها داخل الشاشة وتطلع فاضية. يوتيوب وفيميو وجوجل سلايدز وكانفا تشتغل.' }));
+      }
       if (it.file || it.url) fields.push(toggle('بالصوت', it.sound !== false, function (v) { save(p + '/sound', v); }));
       if (it.file || it.url || it.pages) fields.push(toggle('تكرار المقطع عند «اعرض الآن»', it.repeat === true, function (v) { save(p + '/repeat', v ? true : null); }));
       fields.push(toggle('ضمن العرض التلقائي', it.show !== false, function (v) { save(p + '/show', v); }));
